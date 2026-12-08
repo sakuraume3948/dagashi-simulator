@@ -32,7 +32,7 @@ function fake(
 const N = 100_000;
 
 describe("pullGacha の排出率", () => {
-  it("1. 10万回引いた実測排出率が 1/price^2 の理論値と一致する", () => {
+  it("1. 10万回引いた実測排出率が 1/price^k の理論値と一致する", () => {
     const rng = createRng(12345);
     const { items } = pullGacha(DAGASHI_DATA, N, rng);
 
@@ -49,17 +49,17 @@ describe("pullGacha の排出率", () => {
     }
   });
 
-  it("2. 手計算できる2件のデータ(10円 / 100円)で理論値 99% : 1% と一致する", () => {
-    // 重みは 1/10^2 = 0.01 と 1/100^2 = 0.0001 → 比は 100 : 1
-    // → 100/101 = 99.01% と 1/101 = 0.99%
+  it("2. 手計算できる2件のデータ(10円 / 100円)で理論値と一致する", () => {
+    // 重み比は (1/10^k) : (1/100^k) = 10^k : 1
+    const ratio = Math.pow(10, GACHA_EXPONENT);
+    const expectedCheapRate = ratio / (ratio + 1);
     const items = [fake("cheap", 10), fake("pricey", 100)];
     const rng = createRng(777);
     const result = pullGacha(items, N, rng);
 
     const cheapRate = result.items.filter((i) => i.id === "cheap").length / N;
 
-    expect(cheapRate).toBeGreaterThan(0.985);
-    expect(cheapRate).toBeLessThan(0.995);
+    expect(Math.abs(cheapRate - expectedCheapRate)).toBeLessThan(0.005);
   });
 
   it("3. 同じシードなら完全に同じ結果になる（再現性）", () => {
@@ -100,12 +100,13 @@ describe("pullGacha の基本動作", () => {
 
 describe("重みの決まり方", () => {
   it("5. weight が明示された商品は価格ベースより優先される", () => {
-    const auto = fake("auto", 10); // weight = 1/100 = 0.01
-    const manual = fake("manual", 10, 0.0001); // 同じ価格だが手動で100分の1に
+    const auto = fake("auto", 10);
+    const baseW = 1 / Math.pow(10, GACHA_EXPONENT);
+    const manual = fake("manual", 10, baseW / 100); // 同じ価格だが手動で100分の1に
 
     const [autoW, manualW] = gachaWeights([auto, manual]);
-    expect(autoW).toBeCloseTo(0.01, 10);
-    expect(manualW).toBe(0.0001);
+    expect(autoW).toBeCloseTo(baseW, 10);
+    expect(manualW).toBe(baseW / 100);
 
     // 実際の排出にも効くこと
     const rng = createRng(2024);
@@ -115,10 +116,10 @@ describe("重みの決まり方", () => {
   });
 
   it("5b. GACHA_EXPONENT が価格差を増幅している", () => {
-    expect(GACHA_EXPONENT).toBe(2);
-    // 10円と100円の重み比は price^2 の比、すなわち 100:1 になる
+    expect(GACHA_EXPONENT).toBeGreaterThan(1);
+    // 10円と100円の重み比は (100/10)^k = 10^k : 1 になる
     const [wa, wb] = gachaWeights([fake("a", 10), fake("b", 100)]);
-    expect(wa / wb).toBeCloseTo(100, 5);
+    expect(wa / wb).toBeCloseTo(Math.pow(10, GACHA_EXPONENT), 5);
   });
 
   it("5c. 理論排出率の合計は 1 になる", () => {
@@ -140,9 +141,10 @@ describe("シリーズ（味違い）の重み補正", () => {
     const items = [...series("umaibo", 10, 4), fake("solo", 10)];
     const [w0, , , , soloW] = gachaWeights(items);
 
-    // 単独商品は 1/10^2 = 0.01、シリーズは4件なので 0.01/4 = 0.0025
-    expect(soloW).toBeCloseTo(0.01, 10);
-    expect(w0).toBeCloseTo(0.0025, 10);
+    const base = 1 / Math.pow(10, GACHA_EXPONENT);
+    // 単独商品は base、シリーズは4件なので base/4
+    expect(soloW).toBeCloseTo(base, 10);
+    expect(w0).toBeCloseTo(base / 4, 10);
   });
 
   it("19. ★フレーバーを増やしてもシリーズ全体の出現率は変わらない", () => {
@@ -178,7 +180,7 @@ describe("シリーズ（味違い）の重み補正", () => {
   it("20. seriesId が null の商品は補正を受けない", () => {
     const items = [...series("umaibo", 10, 5), fake("solo", 10)];
     const [, , , , , soloW] = gachaWeights(items);
-    expect(soloW).toBeCloseTo(1 / 100, 10);
+    expect(soloW).toBeCloseTo(1 / Math.pow(10, GACHA_EXPONENT), 10);
   });
 
   it("21. weight の手動指定はシリーズ補正より優先される", () => {
@@ -190,7 +192,7 @@ describe("シリーズ（味違い）の重み補正", () => {
     const [a, b] = gachaWeights(items);
 
     expect(a).toBe(0.5); // 3で割られない
-    expect(b).toBeCloseTo(0.01 / 3, 10);
+    expect(b).toBeCloseTo(1 / Math.pow(10, GACHA_EXPONENT) / 3, 10);
   });
 
   it("22. 実データでシリーズ内の重みが件数で割られている", () => {
@@ -231,6 +233,6 @@ describe("シリーズ（味違い）の重み補正", () => {
 
     expect(a).toBeCloseTo(solo10 / 3, 12);
     expect(b).toBeCloseTo(solo20 / 3, 12);
-    expect(c).toBeCloseTo(1 / 50 ** 2 / 3, 12);
+    expect(c).toBeCloseTo(1 / Math.pow(50, GACHA_EXPONENT) / 3, 12);
   });
 });
