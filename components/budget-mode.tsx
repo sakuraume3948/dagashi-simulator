@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { DagashiCard } from "@/components/dagashi-card";
 import { MAX_BUDGET, selectByBudget } from "@/lib/engine/budget";
 import { createRng } from "@/lib/random";
@@ -120,8 +126,8 @@ export function BudgetMode({ items }: { items: Dagashi[] }) {
 
         <LimitField
           id="max-per-item"
-          label="同じ商品（味単位）の個数上限"
-          hint="「うまい棒 めんたい味」のように、味ごとに数えます。"
+          label="同じ商品の個数上限"
+          hint="味ごとに別商品とした商品の上限です。"
           value={maxPerItem}
           presets={ITEM_LIMIT_PRESETS}
           onChange={changeItemLimit}
@@ -129,8 +135,8 @@ export function BudgetMode({ items }: { items: Dagashi[] }) {
 
         <LimitField
           id="max-per-series"
-          label="同じシリーズ（味を問わない）の個数上限"
-          hint="「うまい棒」全体で数えます。味違いのない商品は、それ自体で1シリーズとして扱います。"
+          label="同じシリーズの個数上限"
+          hint="全ての味を含めた商品の上限です。"
           value={maxPerSeries}
           presets={SERIES_LIMIT_PRESETS}
           onChange={changeSeriesLimit}
@@ -192,7 +198,21 @@ function LimitField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        <Popover>
+          <PopoverTrigger
+            type="button"
+            aria-label={`${label}の補足を表示`}
+            className="inline-flex items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground"
+          >
+            <CircleAlert className="size-4" />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto max-w-72 text-xs leading-relaxed">
+            {hint}
+          </PopoverContent>
+        </Popover>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1.5">
           <Input
@@ -221,7 +241,6 @@ function LimitField({
           ))}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }

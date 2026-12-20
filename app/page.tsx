@@ -61,7 +61,7 @@ export default function Home() {
 
         <footer className="mt-16 border-t pt-6 text-center text-xs text-muted-foreground">
           <p>
-            ※ お気に入りの重複登録防止のため、IPアドレスをハッシュ化した上で保存しています。
+            お気に入りの重複登録防止のため、IPアドレスをハッシュ化した上で保存しています。
           </p>
         </footer>
       </main>

@@ -231,7 +231,7 @@ export function GachaMode({ items }: { items: Dagashi[] }) {
           <div className="flex items-center justify-between rounded-xl border bg-card/90 p-4 shadow-xs backdrop-blur-xs">
             <div>
               <span className="text-xs text-muted-foreground">
-                {isRevealing ? "現在の合計（開封中...）" : "全部買うと"}
+                {isRevealing ? "現在の合計金額（開封中...）" : "合計金額"}
               </span>
               <div className="flex items-baseline gap-2">
                 {/* チャリーンとバウンスする金額表示 */}
